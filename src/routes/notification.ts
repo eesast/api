@@ -5,8 +5,8 @@ import crypto from 'crypto';
 
 const router = express.Router();
 
-const VAPID_PUBLIC_KEY = "BKSRw848EimTGFlZVpumm4jA2yhV25g8PjxRY_pEF8dJN4wqsbC5yQGSllhI63H_cDhRMDMtaRy57iLYc3MJoEY";
-const VAPID_PRIVATE_KEY = "Tc1uIS8IO9TTvBJnrLj8y48TAyIoqdz1TSPCqSJY4BM";
+const VAPID_PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY!;
+const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY!;
 
 export interface Notification {
   title: string;
@@ -78,7 +78,7 @@ router.post("/unsubscribe", authenticate(), (req, res) => {
   return res.status(200).json({ message: "Unsubscribed" });
 });
 
-router.post("/broadcast", async (req, res) => {
+router.post("/broadcast", authenticate(["counselor", "root"]), async (req, res) => {
   for (const index in subscriptions) {
     const subscription = subscriptions[index];
     const response = await send(subscription, req.body);
