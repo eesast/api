@@ -2763,14 +2763,14 @@ export const delete_contest_time: any = async (
   return delete_contest_time.delete_contest_time_by_pk?.event ?? undefined;
 };
 
-export const get_software_contest_deadline: any = async (
+export const get_software_contest_code_deadline: any = async (
   contest_id: string,
 ) => {
-  const query_software_contest_deadline: any = await client.request(
+  const query_software_contest_code_deadline: any = await client.request(
     gql`
-      query MyQuery($_eq: uuid = "") {
+      query GetSoftwareContestCodeDeadline($_eq: uuid = "") {
         contest_soft_code_deadline(where: { contest_id: { _eq: $_eq } }) {
-          deadline
+          code_deadline
         }
       }
     `,
@@ -2779,30 +2779,51 @@ export const get_software_contest_deadline: any = async (
     },
   );
   return (
-    query_software_contest_deadline.contest_soft_code_deadline[0]?.deadline ??
-    undefined
+    query_software_contest_code_deadline.contest_soft_code_deadline[0]
+      ?.code_deadline ?? undefined
   );
 };
 
-export const set_software_contest_deadline: any = async (
+export const get_software_contest_final_deadline: any = async (
+  contest_id: string,
+) => {
+  const query_software_contest_final_deadline: any = await client.request(
+    gql`
+      query GetSoftwareContestFinalDeadline($_eq: uuid = "") {
+        contest_soft_code_deadline(where: { contest_id: { _eq: $_eq } }) {
+          final_deadline
+        }
+      }
+    `,
+    {
+      _eq: contest_id,
+    },
+  );
+  return (
+    query_software_contest_final_deadline.contest_soft_code_deadline[0]
+      ?.final_deadline ?? undefined
+  );
+};
+
+export const set_software_contest_code_deadline: any = async (
   contest_id: string,
   deadline: string,
 ) => {
-  const upsert_software_contest_deadline: any = await client.request(
+  const upsert_software_contest_code_deadline: any = await client.request(
     gql`
-      mutation set_software_contest_deadline(
+      mutation SetSoftwareContestCodeDeadline(
         $contest_id: uuid!
         $deadline: timestamptz!
       ) {
         insert_contest_soft_code_deadline_one(
-          object: { contest_id: $contest_id, deadline: $deadline }
+          object: { contest_id: $contest_id, code_deadline: $deadline }
           on_conflict: {
             constraint: contest_soft_code_deadline_pkey
-            update_columns: [deadline]
+            update_columns: [code_deadline]
           }
         ) {
           contest_id
-          deadline
+          code_deadline
         }
       }
     `,
@@ -2812,7 +2833,35 @@ export const set_software_contest_deadline: any = async (
     },
   );
 
-  return upsert_software_contest_deadline.insert_contest_soft_code_deadline_one;
+  return upsert_software_contest_code_deadline.insert_contest_soft_code_deadline_one;
+};
+
+export const set_software_contest_final_deadline: any = async (
+  contest_id: string,
+  deadline: string,
+) => {
+  const update_software_contest_final_deadline: any = await client.request(
+    gql`
+      mutation SetSoftwareContestFinalDeadline(
+        $contest_id: uuid!
+        $deadline: timestamptz!
+      ) {
+        update_contest_soft_code_deadline_by_pk(
+          pk_columns: { contest_id: $contest_id }
+          _set: { final_deadline: $deadline }
+        ) {
+          contest_id
+          final_deadline
+        }
+      }
+    `,
+    {
+      contest_id: contest_id,
+      deadline: deadline,
+    },
+  );
+
+  return update_software_contest_final_deadline.update_contest_soft_code_deadline_by_pk;
 };
 
 export const get_contest_id_from_team_id: any = async (team_id: string) => {
