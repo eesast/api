@@ -1894,10 +1894,13 @@ router.post("/add_team_software_code", authenticate(), async (req, res) => {
         .json({ error: "400 Bad Request: Invalid URL format" });
     }
     // Deadline check: verify current time is before contest deadline
-    const deadline =
-      await ContHasFunc.get_software_contest_deadline(contest_id);
-    const isBeforeDeadline = deadline ? new Date() < new Date(deadline) : false;
-    if (!isBeforeDeadline) {
+    const codeDeadline =
+      await ContHasFunc.get_software_contest_code_deadline(contest_id);
+    const now = new Date();
+    const isBeforeCodeDeadline = codeDeadline
+      ? now < new Date(codeDeadline)
+      : false;
+    if (!isBeforeCodeDeadline) {
       return res.status(403).json({
         error: "403 Forbidden: Contest submission deadline has passed",
       });
@@ -1962,10 +1965,13 @@ router.post("/update_team_software_code", authenticate(), async (req, res) => {
 
     // Deadline check: verify current time is before contest deadline
     const contest_id = await ContHasFunc.get_contest_id_from_team_id(team_id);
-    const deadline =
-      await ContHasFunc.get_software_contest_deadline(contest_id);
-    const isBeforeDeadline = deadline ? new Date() < new Date(deadline) : false;
-    if (!isBeforeDeadline) {
+    const codeDeadline =
+      await ContHasFunc.get_software_contest_code_deadline(contest_id);
+    const now = new Date();
+    const isBeforeCodeDeadline = codeDeadline
+      ? now < new Date(codeDeadline)
+      : false;
+    if (!isBeforeCodeDeadline) {
       return res.status(403).json({
         error: "403 Forbidden: Contest submission deadline has passed",
       });
@@ -2086,14 +2092,23 @@ router.post("/update_team_software_final", authenticate(), async (req, res) => {
         .json({ error: "400 Bad Request: Invalid URL format" });
     }
 
-    // Deadline check: verify current time is before contest deadline
+    // Deadline check: final submission must be between the two deadlines
     const contest_id = await ContHasFunc.get_contest_id_from_team_id(team_id);
-    const deadline =
-      await ContHasFunc.get_software_contest_deadline(contest_id);
-    const isBeforeDeadline = deadline ? new Date() < new Date(deadline) : false;
-    if (!isBeforeDeadline) {
+    const [codeDeadline, finalDeadline] = await Promise.all([
+      ContHasFunc.get_software_contest_code_deadline(contest_id),
+      ContHasFunc.get_software_contest_final_deadline(contest_id),
+    ]);
+    const now = new Date();
+    const isBeforeCodeDeadline = codeDeadline
+      ? now < new Date(codeDeadline)
+      : false;
+    const isBeforeFinalDeadline = finalDeadline
+      ? now < new Date(finalDeadline)
+      : false;
+    const canSubmitFinal = !isBeforeCodeDeadline && isBeforeFinalDeadline;
+    if (!canSubmitFinal) {
       return res.status(403).json({
-        error: "403 Forbidden: Contest submission deadline has passed",
+        error: "403 Forbidden: Final submission is not open",
       });
     }
 
@@ -2210,13 +2225,22 @@ router.post("/add_team_software_final", authenticate(), async (req, res) => {
         .status(400)
         .json({ error: "400 Bad Request: Invalid URL format" });
     }
-    // Deadline check: verify current time is before contest deadline
-    const deadline =
-      await ContHasFunc.get_software_contest_deadline(contest_id);
-    const isBeforeDeadline = deadline ? new Date() < new Date(deadline) : false;
-    if (!isBeforeDeadline) {
+    // Deadline check: final submission must be between the two deadlines
+    const [codeDeadline, finalDeadline] = await Promise.all([
+      ContHasFunc.get_software_contest_code_deadline(contest_id),
+      ContHasFunc.get_software_contest_final_deadline(contest_id),
+    ]);
+    const now = new Date();
+    const isBeforeCodeDeadline = codeDeadline
+      ? now < new Date(codeDeadline)
+      : false;
+    const isBeforeFinalDeadline = finalDeadline
+      ? now < new Date(finalDeadline)
+      : false;
+    const canSubmitFinal = !isBeforeCodeDeadline && isBeforeFinalDeadline;
+    if (!canSubmitFinal) {
       return res.status(403).json({
-        error: "403 Forbidden: Contest submission deadline has passed",
+        error: "403 Forbidden: Final submission is not open",
       });
     }
     // Permission check: verify user is a member of the team
@@ -2349,10 +2373,13 @@ router.post("/add_team_RL_code", authenticate(), async (req, res) => {
       });
     }
 
-    const deadline =
-      await ContHasFunc.get_software_contest_deadline(contest_id);
-    const isBeforeDeadline = deadline ? new Date() < new Date(deadline) : false;
-    if (!isBeforeDeadline) {
+    const codeDeadline =
+      await ContHasFunc.get_software_contest_code_deadline(contest_id);
+    const now = new Date();
+    const isBeforeCodeDeadline = codeDeadline
+      ? now < new Date(codeDeadline)
+      : false;
+    if (!isBeforeCodeDeadline) {
       return res.status(403).json({
         error: "403 Forbidden: Contest submission deadline has passed",
       });
@@ -2422,92 +2449,197 @@ router.post(
   },
 );
 
-router.post("/get_software_contest_ddl", authenticate(), async (req, res) => {
-  try {
-    // const user_uuid = req.auth.user.uuid;
-    const { contest_id } = req.body;
+router.post(
+  "/get_software_contest_code_ddl",
+  authenticate(),
+  async (req, res) => {
+    try {
+      // const user_uuid = req.auth.user.uuid;
+      const { contest_id } = req.body;
 
-    // Input validation
-    if (!contest_id) {
-      return res
-        .status(400)
-        .json({ error: "400 Bad Request: Missing contest_id" });
-    }
+      // Input validation
+      if (!contest_id) {
+        return res
+          .status(400)
+          .json({ error: "400 Bad Request: Missing contest_id" });
+      }
 
-    // Validate UUID format
-    const uuidRegex =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!uuidRegex.test(contest_id)) {
-      return res
-        .status(400)
-        .json({ error: "400 Bad Request: Invalid UUID format" });
-    }
+      // Validate UUID format
+      const uuidRegex =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!uuidRegex.test(contest_id)) {
+        return res
+          .status(400)
+          .json({ error: "400 Bad Request: Invalid UUID format" });
+      }
 
-    const deadline =
-      await ContHasFunc.get_software_contest_deadline(contest_id);
-    res.status(200).json({
-      data: {
-        deadline: deadline ?? null,
-        current_time: new Date().toISOString(),
-      },
-    });
-  } catch (err: any) {
-    console.error(err);
-    res.status(500).json({
-      error: "500 Internal Server Error",
-      message: err.message,
-      stack: process.env.NODE_ENV === "development" ? err.stack : undefined,
-    });
-  }
-});
-
-router.post("/set_software_contest_ddl", authenticate(), async (req, res) => {
-  try {
-    const user_uuid = req.auth.user.uuid;
-    const { contest_id, deadline } = req.body;
-
-    if (!contest_id || !deadline) {
-      return res
-        .status(400)
-        .json({ error: "400 Bad Request: Missing required parameters" });
-    }
-
-    if (!isValidUuid(contest_id)) {
-      return res
-        .status(400)
-        .json({ error: "400 Bad Request: Invalid UUID format" });
-    }
-
-    if (Number.isNaN(new Date(deadline).getTime())) {
-      return res
-        .status(400)
-        .json({ error: "400 Bad Request: Invalid deadline format" });
-    }
-
-    const is_manager = await ContHasFunc.get_maneger_from_user(
-      user_uuid,
-      contest_id,
-    );
-    if (!is_manager) {
-      return res.status(403).json({
-        error: "403 Forbidden: Only contest managers can update deadline",
+      const deadline =
+        await ContHasFunc.get_software_contest_code_deadline(contest_id);
+      res.status(200).json({
+        data: {
+          deadline: deadline ?? null,
+          current_time: new Date().toISOString(),
+        },
+      });
+    } catch (err: any) {
+      console.error(err);
+      res.status(500).json({
+        error: "500 Internal Server Error",
+        message: err.message,
+        stack: process.env.NODE_ENV === "development" ? err.stack : undefined,
       });
     }
+  },
+);
 
-    const result = await ContHasFunc.set_software_contest_deadline(
-      contest_id,
-      deadline,
-    );
-    res.status(200).json({ data: result });
-  } catch (err: any) {
-    console.error(err);
-    res.status(500).json({
-      error: "500 Internal Server Error",
-      message: err.message,
-      stack: process.env.NODE_ENV === "development" ? err.stack : undefined,
-    });
-  }
-});
+router.post(
+  "/get_software_contest_final_ddl",
+  authenticate(),
+  async (req, res) => {
+    try {
+      const { contest_id } = req.body;
+
+      if (!contest_id) {
+        return res
+          .status(400)
+          .json({ error: "400 Bad Request: Missing contest_id" });
+      }
+
+      const uuidRegex =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!uuidRegex.test(contest_id)) {
+        return res
+          .status(400)
+          .json({ error: "400 Bad Request: Invalid UUID format" });
+      }
+
+      const deadline =
+        await ContHasFunc.get_software_contest_final_deadline(contest_id);
+      res.status(200).json({
+        data: {
+          deadline: deadline ?? null,
+          current_time: new Date().toISOString(),
+        },
+      });
+    } catch (err: any) {
+      console.error(err);
+      res.status(500).json({
+        error: "500 Internal Server Error",
+        message: err.message,
+        stack: process.env.NODE_ENV === "development" ? err.stack : undefined,
+      });
+    }
+  },
+);
+
+router.post(
+  "/set_software_contest_code_ddl",
+  authenticate(),
+  async (req, res) => {
+    try {
+      const user_uuid = req.auth.user.uuid;
+      const { contest_id, deadline } = req.body;
+
+      if (!contest_id || !deadline) {
+        return res
+          .status(400)
+          .json({ error: "400 Bad Request: Missing required parameters" });
+      }
+
+      if (!isValidUuid(contest_id)) {
+        return res
+          .status(400)
+          .json({ error: "400 Bad Request: Invalid UUID format" });
+      }
+
+      if (Number.isNaN(new Date(deadline).getTime())) {
+        return res
+          .status(400)
+          .json({ error: "400 Bad Request: Invalid deadline format" });
+      }
+
+      const is_manager = await ContHasFunc.get_maneger_from_user(
+        user_uuid,
+        contest_id,
+      );
+      if (!is_manager) {
+        return res.status(403).json({
+          error: "403 Forbidden: Only contest managers can update deadline",
+        });
+      }
+
+      const result = await ContHasFunc.set_software_contest_code_deadline(
+        contest_id,
+        deadline,
+      );
+      res.status(200).json({ data: result });
+    } catch (err: any) {
+      console.error(err);
+      res.status(500).json({
+        error: "500 Internal Server Error",
+        message: err.message,
+        stack: process.env.NODE_ENV === "development" ? err.stack : undefined,
+      });
+    }
+  },
+);
+
+router.post(
+  "/set_software_contest_final_ddl",
+  authenticate(),
+  async (req, res) => {
+    try {
+      const user_uuid = req.auth.user.uuid;
+      const { contest_id, deadline } = req.body;
+
+      if (!contest_id || !deadline) {
+        return res
+          .status(400)
+          .json({ error: "400 Bad Request: Missing required parameters" });
+      }
+
+      if (!isValidUuid(contest_id)) {
+        return res
+          .status(400)
+          .json({ error: "400 Bad Request: Invalid UUID format" });
+      }
+
+      if (Number.isNaN(new Date(deadline).getTime())) {
+        return res
+          .status(400)
+          .json({ error: "400 Bad Request: Invalid deadline format" });
+      }
+
+      const is_manager = await ContHasFunc.get_maneger_from_user(
+        user_uuid,
+        contest_id,
+      );
+      if (!is_manager) {
+        return res.status(403).json({
+          error: "403 Forbidden: Only contest managers can update deadline",
+        });
+      }
+
+      const result = await ContHasFunc.set_software_contest_final_deadline(
+        contest_id,
+        deadline,
+      );
+      if (!result) {
+        return res.status(404).json({
+          error: "404 Not Found: Set initial submission deadline first",
+        });
+      }
+      res.status(200).json({ data: result });
+    } catch (err: any) {
+      console.error(err);
+      res.status(500).json({
+        error: "500 Internal Server Error",
+        message: err.message,
+        stack: process.env.NODE_ENV === "development" ? err.stack : undefined,
+      });
+    }
+  },
+);
 
 /**
  * RL 积分榜：管理员批量更新各队分数
