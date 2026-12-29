@@ -1672,10 +1672,10 @@ graphql-request@6.1.0:
     "@graphql-typed-document-node/core" "^3.2.0"
     cross-fetch "^3.1.5"
 
-graphql@17.0.2:
-  version "17.0.2"
-  resolved "https://registry.yarnpkg.com/graphql/-/graphql-17.0.2.tgz#05ff6f18e0801e8d040d46957eba712c1459d5d7"
-  integrity sha512-FRWbddMxfkjiB7z+aQDWIR+E34xo9I8c9mtK2RPv8PmMzKRvrdsreHL/Ui/TmwHJfhHChEtsFPyMHKI+xuarQQ==
+graphql@17.2.0:
+  version "17.2.0"
+  resolved "https://registry.yarnpkg.com/graphql/-/graphql-17.2.0.tgz#16114a6905430c2c6a20093cf817ea6bbe1a29bd"
+  integrity sha512-lK/IAo0D0XU7U9cdLRhPtcNT1YzqSf1F4sutsrZhYNDe/pro6sRWk3gWGX6bhximts3AVh7Td1sPoMNSr+w1/w==
 
 har-schema@^2.0.0:
   version "2.0.0"
